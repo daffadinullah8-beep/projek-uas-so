@@ -1,156 +1,130 @@
-# Aether OS - Performance Monitor
+# Aether OS
 
-Proyek UAS Sistem Operasi untuk memantau dan membandingkan performa sistem
-SteamOS dan Bazzite OS. Aether OS mengumpulkan telemetry hardware dari sumber OS
-dan menampilkannya melalui dashboard web modular. Metrik tanpa sumber yang
-tersedia ditampilkan sebagai `unavailable`, bukan diisi dengan angka perkiraan.
+**Aether OS** adalah aplikasi pemantau sumber daya sistem *real-time* lintas-OS (**Windows 11** & **Linux/Bazzite OS**) berbasis **Electron + FastAPI + Web Dashboard**. Aplikasi ini dikembangkan sebagai proyek akhir mata kuliah Sistem Operasi untuk mendukung studi kasus perbandingan performa gaming (*Cyberpunk 2077* dan *Wuthering Waves*) pada dua spesifikasi laptop berbeda.
 
-## Arsitektur
+Aether OS mengumpulkan telemetri perangkat keras langsung dari sumber sistem operasi (Linux `/proc`, `/sys`, NVML; serta Windows `psutil`, Windows CIM, dan NVML). Metrik yang tidak memiliki sumber sensor pada perangkat tertentu ditampilkan secara transparan sebagai `unavailable`, bukan diisi dengan angka perkiraan.
 
-- **Python FastAPI Telemetry Backend** — mengumpulkan telemetry melalui sumber
-  OS: Linux `/proc`, `/sys`, dan NVML; Windows psutil, Windows CIM, dan NVML.
-  Backend menyediakan snapshot, alasan metrik yang tidak tersedia, serta
-  perekaman sesi ke CSV/JSON.
-- **Web UI Modular Dashboard** — frontend vanilla JavaScript dengan core data
-  client, shell navigasi, renderer widget/layout, dan tiga view: Dashboard,
-  Session Manager (recording/analisis/ekspor CSV), serta Live HUD Overlay.
-- **Themes** — `default` untuk dashboard monitor, `minimal` sebagai contoh
-  layout tanpa JavaScript, dan `neon` sebagai dashboard kustom.
+---
 
-HUD menampilkan metrik hardware yang tersedia. FPS game, frametime, dan
-resolusi tetap `unavailable` sampai integrasi VKD3D/DX12 disediakan.
+## Fitur Utama
 
-## Quick Start Guide
+- **Pemantauan CPU**: Beban total CPU, pemantauan *per-core*, frekuensi, suhu, dan daya (jika tersedia dari sensor OS/driver).
+- **Pemantauan GPU**: Beban komputasi GPU, konsumsi daya, suhu, penggunaan & bandwidth VRAM, serta trafik PCIe.
+- **Memori (RAM & Swap/ZRAM)**: Kapasitas terpakai, tersedia, serta pemantauan Swap/ZRAM.
+- **Storage I/O**: Kecepatan baca dan tulis (*read/write throughput*) perangkat penyimpanan secara *real-time*.
+- **Grafik Timeline 60 Detik**: Visualisasi tren metrik perangkat keras dalam jendela waktu 60 detik terakhir.
+- **Events & System Info**: Informasi spesifikasi perangkat keras, sistem operasi, driver, serta catatan kejadian sistem.
+- **Session Manager**: Perekaman sesi telemetri ke format `samples.csv` dan `meta.json`, perbandingan antar sesi lintas OS, serta ekspor data.
+- **Live HUD Overlay**: Mode tampilan *overlay* ringkas dengan pilihan tema **Light**, **Dark**, dan **Neon**.
 
-### Persyaratan
+---
 
-- Node.js dan npm untuk aplikasi desktop serta smoke test UI.
-- Python 3 untuk menjalankan backend dalam mode pengembangan.
-- Build Electron menyediakan collector untuk Windows dan Linux. Ketersediaan
-  suhu/daya CPU serta sensor tertentu tetap bergantung pada OS, driver, hardware,
-  dan izin; metrik yang tidak didukung ditandai `unavailable`.
+## Struktur Direktori Repositori
 
-### Instalasi
+```text
+projek-uas-so/
+├── server/          # Backend Python FastAPI: collector telemetri Windows/Linux, skema API, dan perekam sesi
+├── web/             # Frontend Web Dashboard modular (HTML/CSS/Vanilla JS) & tema UI (Light/Default, Dark/Minimal, Neon)
+├── assets/          # Aset aplikasi desktop (ikon Windows .ico & Linux .png)
+├── docs/            # Dokumentasi final proyek (makalah PDF/DOCX, slide PPTX) dan arsip catatan pengembangan (docs/archive/)
+├── benchmarks/      # Data uji performa Windows 11 vs Bazzite OS (laptop-a/, laptop-b/, hasil-olah-data/)
+├── logs/            # Direktori penyimpanan log sesi perekaman Aether OS (diabaikan oleh Git kecuali .gitkeep)
+├── tests/           # Pengujian otomatis (Smoke Test UI berbasis jsdom & unit test collector backend Windows)
+├── .github/         # Pipeline CI/CD GitHub Actions untuk build & rilis otomatis installer Windows/Linux
+├── main.js          # Entry point aplikasi desktop Electron
+├── preload.js       # Preload script penghubung aman Electron–Web UI
+└── package.json     # Konfigurasi proyek Node.js dan Electron Builder
+```
 
-Jalankan dari root repositori:
+---
+
+## Cara Instalasi & Menjalankan Aplikasi
+
+### Opsi 1: Unduh Installer Siap Pakai (Disarankan untuk Pengguna)
+
+Anda tidak perlu memasang Node.js atau Python jika hanya ingin menjalankan aplikasi:
+
+1. Buka halaman **GitHub Releases**: [Latest build from main](https://github.com/daffadinullah8-beep/projek-uas-so/releases).
+2. Unduh paket sesuai sistem operasi Anda:
+   - **Windows**: `Aether OS-Setup-1.0.0.exe` (installer) atau `Aether OS-Portable-1.0.0.exe` (portabel).
+   - **Linux / Bazzite OS**: berkas `.AppImage` atau `.deb`.
+3. Jalankan aplikasi secara langsung (backend FastAPI sudah dibundel sebagai *executable* mandiri).
+
+---
+
+### Opsi 2: Menjalankan Mode Pengembangan (*Development*)
+
+#### Prasyarat
+- **Node.js** (disarankan v20+) dan **npm**
+- **Python 3.11+**
+
+#### 1. Clone Repositori & Pasang Dependensi Node.js
 
 ```bash
+git clone https://github.com/daffadinullah8-beep/projek-uas-so.git
+cd projek-uas-so
 npm install
 ```
 
-Siapkan environment backend sesuai sistem operasi.
+#### 2. Siapkan Virtual Environment & Dependensi Python Backend
 
-Linux:
-
-```bash
-python3 -m venv server/.venv
-server/.venv/bin/python -m pip install -r server/requirements.txt
-```
-
-Windows PowerShell:
-
+**Windows (PowerShell):**
 ```powershell
 py -3 -m venv server\.venv
 server\.venv\Scripts\python.exe -m pip install -r server\requirements.txt
 ```
 
-### Backend
-
-Jalankan backend dari root repositori.
-
-Linux:
-
+**Linux / Bazzite OS:**
 ```bash
-python3 server/server.py
+python3 -m venv server/.venv
+server/.venv/bin/python -m pip install -r server/requirements.txt
 ```
 
-Windows PowerShell:
+#### 3. Menjalankan Aplikasi
 
-```powershell
-server\.venv\Scripts\python.exe server\server.py
-```
+- **Aplikasi Desktop Electron** (otomatis menjalankan backend dan menutupnya saat jendela ditutup):
+  ```bash
+  npm start
+  ```
+- **Backend & Web Dashboard saja** (akses melalui `http://127.0.0.1:5130`, atau tambahkan `?mock=1` untuk mode demo):
+  - Windows: `server\.venv\Scripts\python.exe server\server.py`
+  - Linux: `server/.venv/bin/python server/server.py`
 
-Buka <http://127.0.0.1:5130>. Sebagian sensor mungkin memerlukan izin khusus;
-metrik yang tidak terbaca tetap ditandai `unavailable`. Untuk demo tanpa
-hardware, buka <http://127.0.0.1:5130/?mock=1>.
+#### 4. Menjalankan Pengujian (*Testing*)
 
-### Testing UI
+- **Smoke Test UI**:
+  ```bash
+  cd tests
+  npm install
+  npm test
+  ```
+- **Unit Test Backend Windows**:
+  ```powershell
+  py -3 -m unittest discover -s tests -p "test_windows_backend.py"
+  ```
 
-Dari root repositori:
+---
 
-```bash
-cd tests
-npm install
-node test-web.mjs
-```
+## Tautan Terkait
 
-Atau jalankan `npm test` dari direktori `tests`.
-Status pengujian UI: **Smoke Test UI: 100% ALL PASS (Default, Minimal, Neon Themes)**.
-Test memakai jsdom dan fixture/mock; test ini tidak menjalankan backend pada
-hardware nyata.
+- **Video Demo Aplikasi & Pengujian**: `[Tautan YouTube / Google Drive — Segera Diperbarui]`
+- **Laporan Lengkap Proyek (Makalah & Slide)**: `[Tautan Laporan / Folder docs/ — Segera Diperbarui]`
+- **Rilis Installer Terbaru**: [GitHub Releases — Latest build from main](https://github.com/daffadinullah8-beep/projek-uas-so/releases)
 
-Uji collector Windows dengan:
+---
 
-```bash
-py -3 -m unittest discover -s tests -p "test_windows_backend.py"
-```
+## Tim Penyusun
 
-### Aplikasi desktop Electron
+**Program Studi Informatika — Fakultas Teknik, Universitas Siliwangi (2026)**
 
-Setelah instalasi dependensi root selesai, jalankan dari root proyek:
+- **Mata Kuliah**: Sistem Operasi
+- **Dosen Pengampu**: Muhammad Sidik Asyaky, S.T., M.T.
 
-```bash
-npm start
-```
-
-Launcher menjalankan backend sebagai child process dan menutupnya saat jendela
-ditutup. Build distribusi membundel backend FastAPI sebagai executable mandiri,
-jadi pengguna aplikasi hasil build tidak perlu memasang Python. Di Windows,
-dashboard dan Linux sama-sama menggunakan telemetry live. Windows mengambil
-metrik umum melalui psutil; suhu/daya CPU dan beberapa sensor khusus tetap
-`unavailable` jika tidak tersedia dari Windows/driver. Demo bisa diaktifkan
-secara eksplisit dengan `NOTERRA_DEMO_MODE=1`. Untuk membuat paket distribusi,
-siapkan Python 3.11 dan dependensi `server/requirements.txt` beserta PyInstaller
-pada mesin build, lalu jalankan `npm run build:win` atau `npm run build:linux`.
-Build backend harus dilakukan pada OS targetnya masing-masing.
-
-### Membandingkan sesi Windows dan Linux
-
-Rekam sesi di tiap perangkat dengan nama workload yang sama dan tag platform
-yang jelas (misalnya `Windows` dan `Bazzite`); samakan versi game, pengaturan
-grafis, durasi, serta prosedur warm-up. Setelah sesi
-berhenti, setiap folder sesi berisi `samples.csv` dan `meta.json` (identitas
-perangkat, OS, CPU/GPU, dan driver). Salin folder sesi dari kedua perangkat ke
-folder `logs` di direktori data pengguna Aether OS pada satu perangkat, lalu
-buka ulang aplikasi. Pilih sesi-sesi tersebut di Session Manager untuk
-membandingkan dan mengekspor data. Gunakan metrik yang tersedia pada kedua OS;
-nilai `unavailable` bukan nol. Karena perangkatnya berbeda, hasil juga
-mencerminkan perbedaan hardware, bukan hanya pengaruh OS. Kartu benchmark pada
-Dashboard adalah contoh statis dan bukan hasil pengukuran aktual.
-
-## Struktur Proyek
-
-```text
-server/       FastAPI telemetry collector, schema, fixture, dan deployment unit
-web/          shell, core client/widgets, dan themes
-tests/        smoke test UI dan pemeriksaan layout komposit
-docs/         panduan arsitektur, penggunaan, dan pengembangan
-```
-
-## Anggota Tim
-
-Pembagian peran dapat dilengkapi sesuai kontribusi masing-masing anggota.
-
-| No. | Nama | NPM | Peran |
-|:---:|---|:---:|---|
-| 1 | Daffa Dinullah | 257006111121 | |
-| 2 | Mochamad Syam Firza Ramadhan | 257006111122 | |
-| 3 | Rahman | 257006111073 | |
-| 4 | Reva Imelda | 257006111108 | |
-| 5 | Repat Dwi Gunanda | 257006111069 | |
-| 6 | Nadila Nuryadina | 257006111078 | |
-
-## Dokumentasi Lanjutan
-
-- Cara mengembangkan theme: [web/THEMES.md](web/THEMES.md)
-- Panduan backend dan sumber metrik: [server/README.md](server/README.md)
+| No. | Nama Lengkap | NPM |
+|:---:|---|:---:|
+| 1 | Repat Dwi Gunanda | `257006111069` |
+| 2 | Rahman | `257006111073` |
+| 3 | Nadila Nuryadina | `257006111078` |
+| 4 | Reva Imeilda | `257006111108` |
+| 5 | Daffa Dinulah | `257006111121` |
+| 6 | Mochamad Syam Firza R | `257006111122` |

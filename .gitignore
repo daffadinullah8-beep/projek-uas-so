@@ -1,21 +1,29 @@
+# Session logs (keep folder structure only)
+logs/*
+!logs/.gitkeep
+
 # Python venv & cache
-noterra/.venv/
 __pycache__/
-noterra/.server.log
-
-# Node test deps
-node_modules/
-
-# editor/OS clutter
-*.swp
-.DS_Store
-.pid
+*.py[cod]
 .venv/
 **/.venv/
-**/node_modules/
+noterra/.venv/
+noterra/.server.log
 
+# Node dependencies & Electron build outputs
 node_modules/
+**/node_modules/
 dist/
-*.env
+backend-dist/
 builder-effective-config.yaml
 builder-debug.yml
+
+# Environment & runtime files
+*.env
+.pid
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
