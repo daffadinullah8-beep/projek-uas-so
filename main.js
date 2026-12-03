@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain } = require("electron");
 const { execFile, execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -13,6 +13,8 @@ let backendPort = null;
 let backendStopPromise = null;
 let quitting = false;
 let mainWindow = null;
+let isHudMode = false;
+const HUD_EXIT_SHORTCUT = "CommandOrControl+Shift+H";
 const backendLogs = [];
 
 function canBindPort(port) {
@@ -92,11 +94,58 @@ function getRecentErrorSnippet() {
   return target.slice(-15).join("\n");
 }
 
+function unregisterHudShortcut() {
+  try {
+    if (globalShortcut.isRegistered(HUD_EXIT_SHORTCUT)) {
+      globalShortcut.unregister(HUD_EXIT_SHORTCUT);
+    }
+  } catch (_) {}
+}
+
+function applyHudMode(enabled) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const isHud = enabled === true;
+  isHudMode = isHud;
+
+  mainWindow.setAlwaysOnTop(isHud, isHud ? "screen-saver" : "normal");
+  mainWindow.setBackgroundColor(isHud ? "#00000000" : "#121212");
+
+  try {
+    mainWindow.setVisibleOnAllWorkspaces(isHud, { visibleOnFullScreen: isHud });
+  } catch (_) {}
+
+  if (isHud) {
+    mainWindow.setIgnoreMouseEvents(true, { forward: true });
+    mainWindow.blur();
+    unregisterHudShortcut();
+    try {
+      globalShortcut.register(HUD_EXIT_SHORTCUT, () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        applyHudMode(false);
+        mainWindow.webContents.send("noterra:exit-hud");
+        mainWindow.focus();
+      });
+    } catch (error) {
+      console.warn("Gagal mendaftarkan shortcut keluar HUD:", error.message);
+    }
+  } else {
+    unregisterHudShortcut();
+    mainWindow.setIgnoreMouseEvents(false);
+  }
+}
+
 ipcMain.on("noterra:set-hud-mode", (event, enabled) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) return;
-  const isHud = enabled === true;
-  mainWindow.setAlwaysOnTop(isHud);
-  mainWindow.setBackgroundColor(isHud ? "#00000000" : "#121212");
+  applyHudMode(enabled === true);
+});
+
+ipcMain.on("noterra:set-hud-ignore-mouse", (event, ignore) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || !isHudMode) return;
+  if (ignore === true) {
+    mainWindow.setIgnoreMouseEvents(true, { forward: true });
+  } else {
+    mainWindow.setIgnoreMouseEvents(false);
+  }
 });
 
 function findProjectRoot() {
@@ -465,6 +514,10 @@ app.on("activate", async () => {
       console.error("Gagal membersihkan backend setelah gagal membuka jendela:", stopError);
     }
   }
+});
+
+app.on("will-quit", () => {
+  unregisterHudShortcut();
 });
 
 app.on("before-quit", event => {

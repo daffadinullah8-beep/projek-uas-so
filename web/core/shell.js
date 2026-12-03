@@ -149,7 +149,24 @@ function renderNav(){
     if(button)button.onclick=()=>show(view);
   });
   const back=document.getElementById("btn-back-dash");
-  if(back)back.onclick=()=>show("overview");
+  if(back){
+    back.onclick=()=>show("overview");
+    if(!back.dataset.hudBound){
+      back.dataset.hudBound="1";
+      const setIgnore=ignore=>{
+        if(activeView==="hud"&&window.noterraDesktop&&window.noterraDesktop.setHudIgnoreMouse){
+          window.noterraDesktop.setHudIgnoreMouse(ignore);
+        }
+      };
+      back.addEventListener("mouseenter",()=>setIgnore(false));
+      back.addEventListener("mouseleave",()=>setIgnore(true));
+      if(window.noterraDesktop&&window.noterraDesktop.onExitHud){
+        window.noterraDesktop.onExitHud(()=>{
+          if(activeView==="hud")show("overview");
+        });
+      }
+    }
+  }
   populateUiSelect();
   renderNavState();
 }
